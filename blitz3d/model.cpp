@@ -220,9 +220,11 @@ void Model::enqueueSkinned(gxMesh* mesh, int fv, int vc, int ft, int tc, const B
 
 void Model::renderQueue(int type) {
 	auto& que = queues[type];
-	std::sort(que.begin(), que.end(), [](const MeshQueue* a, const MeshQueue* b) {
-			return a->getStateKey() < b->getStateKey();
-		});
+	if(que.size() > 1) {
+		std::sort(que.begin(), que.end(), [](const MeshQueue* a, const MeshQueue* b) {
+				return a->getStateKey() < b->getStateKey();
+			});
+	}
 
 	if(batch_opaque && type == QUEUE_OPAQUE) {
 		for(auto q : que) {
@@ -262,6 +264,7 @@ void Model::flushOpaqueBatch() {
 	}
 	pending_opaque.clear();
 
+	static std::vector<float> instance_data;
 	for(auto& group : groups) {
 		std::vector<MeshQueue*>& items = group.second;
 		MeshQueue* first = items[0];
@@ -273,7 +276,7 @@ void Model::flushOpaqueBatch() {
 			continue;
 		}
 
-		std::vector<float> instance_data;
+		instance_data.clear();
 		instance_data.reserve(items.size() * 12);
 		for(auto q : items) {
 			const Transform& t = q->owner->getRenderTform();

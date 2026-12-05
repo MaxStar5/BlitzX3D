@@ -568,8 +568,10 @@ static void materializeTForm(bbImage* i)
 
 static bool saveCanvas(gxCanvas* c, const std::string& f)
 {
+    if (!c->lock()) return false;
+
     std::ofstream out(f.c_str(), std::ios::binary);
-    if (!out.good()) return false;
+    if (!out.good()) { c->unlock(); return false; }
 
     int tempsize = (c->getWidth() * 3 + 3) & ~3;
 
@@ -590,7 +592,6 @@ static bool saveCanvas(gxCanvas* c, const std::string& f)
     unsigned char* temp = new unsigned char[tempsize];
     memset(temp, 0, tempsize);
 
-    c->lock();
     for (int y = c->getHeight() - 1; y >= 0; --y)
     {
         unsigned char* dest = temp;
@@ -1581,12 +1582,12 @@ bbImage* bbLoadAnimImage(BBStr* s, int w, int h, int first, int cnt) {
     return image;
 }
 
-Texture* bbLoadAnimTextureGrid(BBStr* file, int flags, int fw, int fh, int first, int cnt) {
-    std::string path = *file;
+Texture* bbLoadAnimTextureGrid(BBStr* file, int flags, int columns, int rows, int first, int cnt) {
+    std::string path = CachedTexture::mutatePath(*file);
     delete file;
 
-    if (fw <= 0 || fh <= 0) {
-        ErrorLog("LoadAnimTextureGrid", "Frame width and height must be positive");
+    if (columns <= 0 || rows <= 0) {
+        ErrorLog("LoadAnimTextureGrid", "Columns and rows must be positive");
         return nullptr;
     }
     if (first < 0 || cnt <= 0) {
@@ -1602,15 +1603,13 @@ Texture* bbLoadAnimTextureGrid(BBStr* file, int flags, int fw, int fh, int first
     }
     picTex->Release();
 
-    int frameW = fw;
-    int frameH = fh;
-    int gridCols = imgW / frameW;
-    int gridRows = imgH / frameH;
-    if (gridCols <= 0 || gridRows <= 0) {
-        ErrorLog("LoadAnimTextureGrid", "Frame size larger than image");
+    int frameW = imgW / columns;
+    int frameH = imgH / rows;
+    if (frameW <= 0 || frameH <= 0) {
+        ErrorLog("LoadAnimTextureGrid", "Invalid grid dimensions");
         return nullptr;
     }
-    if (first + cnt > gridCols * gridRows) {
+    if (first + cnt > columns * rows) {
         ErrorLog("LoadAnimTextureGrid", "Frame range out of bounds");
         return nullptr;
     }
